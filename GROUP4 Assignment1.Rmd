@@ -1,0 +1,120 @@
+---
+title: "GROUP 4 - DAMO 520 - Marketing Analytics - Graded Assignment 1"
+author: "Tayo Noah Abe, Nihal Vellaramkallingal Sulaiman, Olamide Ibukun"
+date: "2025-08-08"
+output: html_document
+---
+
+# STEP ONE — Load & Inspect Data
+```{r, echo=TRUE, message=FALSE, warning=FALSE}
+# STEP 1: Loading Libraries and dataset
+library(readxl)
+library(dplyr)
+library(ggplot2)
+
+# Read data (skip first row with question prompts)
+purchasing_data <- read_excel("Purchasing_data.xlsx", sheet = "Sheet1", skip = 1)
+head(purchasing_data, 5)
+```
+
+
+```{r, echo=TRUE, message=FALSE, warning=FALSE}
+# View column names
+colnames(purchasing_data)
+```
+
+# STEP TWO — Select Segmentation Variables
+```{r, echo=TRUE, message=FALSE, warning=FALSE}
+# Search for column names by keyword (helps confirm indices)
+grep("Age Group", colnames(purchasing_data), value = TRUE)
+grep("income",    colnames(purchasing_data), value = TRUE)
+grep("savings",   colnames(purchasing_data), value = TRUE)
+
+# Use the correct column numbers for your sheet:
+age_idx     <- 81
+income_idx  <- 84
+savings_idx <- 89
+
+# This is for check to see the exact names selected
+data.frame(
+  idx  = c(age_idx, income_idx, savings_idx),
+  name = colnames(purchasing_data)[c(age_idx, income_idx, savings_idx)]
+)
+
+# Select the variables by column number
+
+seg_data <- purchasing_data %>%
+  select(
+    AgeGroup    = !!colnames(purchasing_data)[age_idx],
+    IncomeGroup = !!colnames(purchasing_data)[income_idx],
+    Savings     = !!colnames(purchasing_data)[savings_idx]
+  ) %>%
+  tidyr::drop_na()
+
+# View structure
+head(seg_data)
+
+```
+
+# STEP THREE — Encode & Standardize
+```{r, echo=TRUE, message=FALSE, warning=FALSE}
+# Convert to numeric via factors
+seg_data$AgeGroup <- as.numeric(as.factor(seg_data$AgeGroup))
+seg_data$IncomeGroup <- as.numeric(as.factor(seg_data$IncomeGroup))
+seg_data$Savings <- as.numeric(as.factor(seg_data$Savings))
+
+# Standardize for k-means
+seg_scaled <- scale(seg_data)
+
+seg_scaled
+```
+
+# STEP FOUR — K-Means Clustering
+```{r, echo=TRUE, message=FALSE, warning=FALSE}
+# K-means clustering
+set.seed(123)
+kmeans_result <- kmeans(seg_scaled, centers = 3, nstart = 20)
+
+# Add clusters back to original data
+seg_data$Cluster <- as.factor(kmeans_result$cluster)
+
+# Optional: show cluster sizes and centers for the report
+table(seg_data$Cluster)
+kmeans_result$centers
+```
+
+# STEP FIVE — Visualizations
+```{r, echo=TRUE, message=FALSE, warning=FALSE}
+# Figure 1 – Scatter Plot of Income vs. Savings by Cluster
+
+ggplot(seg_data, aes(x = IncomeGroup, y = Savings, color = Cluster)) +
+  geom_jitter(width = 0.2, height = 0.2) +
+  labs(title = "Customer Segments by Income & Savings",
+       x = "Income Group", y = "Savings Level") +
+  theme_minimal()
+```
+
+
+```{r, echo=TRUE, message=FALSE, warning=FALSE}
+# Figure 2 – Boxplot of Savings Distribution Across Clusters
+
+ggplot(seg_data, aes(x = Cluster, y = Savings, fill = Cluster)) +
+  geom_boxplot() +
+  labs(title = "Savings Distribution Across Clusters",
+       x = "Cluster", y = "Savings Level") +
+  theme_minimal()
+```
+
+
+```{r, echo=TRUE, message=FALSE, warning=FALSE}
+# Figure 3 – Bar Chart of Customer Count per Cluster
+
+ggplot(seg_data, aes(x = Cluster, fill = Cluster)) +
+  geom_bar() +
+  labs(title = "Customer Count per Cluster",
+       x = "Cluster", y = "Number of Customers") +
+  theme_minimal()
+```
+
+
+
